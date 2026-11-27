@@ -246,8 +246,9 @@ def sample_pixels(cube, land, holdout, frac = .01, min_per_class = 500, seed = 0
         - lc_class     : int, WorldCover code
         - holdout      : bool, True if the pixel is in the held-out strip
         - weight       : float, pixels of its class in its region / pixels sampled.
-                         Each sampled pixel stands for `weight` real pixels, so
-                         weighted metrics are area-representative.
+                         It is >=1: each sampled pixel represents a total
+                         of `weight` real pixels, and the sum of weights equals
+                         the total number of land pixels in the area
 
     Notes
     -----
