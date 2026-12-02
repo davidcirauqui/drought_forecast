@@ -334,8 +334,11 @@ def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'p
 
     Notes
     -----
-    - key columns (lat, lon, lc_class, weight...) are not all features: lat/lon would
-    let the model memorise location. Select features from static onwards
+    - not all key columns are features. Kept out of features: lat/lon, t0, split,
+    y_idx, x_idx, holdout, weight. Adding them as features would let the model memorise
+    location or date.
+    - Select as features lc_class (land class categoricals), and everything from month_sin onwards,
+    except the target columns  
     
 
     """
