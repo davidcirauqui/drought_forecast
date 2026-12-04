@@ -19,7 +19,9 @@ dependencies:
   - sentinelhub
   - cdsapi
   - pyarrow               # Parquet tables in A1
-  - scikit-learn          
+  - scikit-learn  
+  - lightgbm
+  - shap        
   - pytest
   - ipykernel             # lets VS Code use this env as a notebook kernel
   - pip

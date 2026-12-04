@@ -2,7 +2,7 @@ from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_err
 import numpy as np
 
 
-def scores(y_true, y_pred, weight = None):
+def compute_metrics(y_true, y_pred, weight = None):
     """
     Compute the metrics of a given prediction against the true values, taking into
     account the weights of each pixel
