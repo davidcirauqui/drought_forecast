@@ -17,6 +17,8 @@ STATIC_VARS = ['elevation', 'slope', 'northness', 'eastness', 'irrigated']
 
 LEAD_VARS = ['tp', 't2m', 'pev', 'e']
 
+KEY_COLUMNS = ["lat", "lon", "t0", "t0_idx", "split", "y_idx", "x_idx", "holdout", "weight"]
+
 
 def split_of_year(year, splits = SPLITS):
     for split, (yyyy_0, yyyy_f) in splits.items():
@@ -334,11 +336,7 @@ def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'p
 
     Notes
     -----
-    - not all key columns are features. Kept out of features: lat/lon, t0, split,
-    y_idx, x_idx, holdout, weight. Adding them as features would let the model memorise
-    location or date.
-    - Select as features lc_class (land class categoricals), and everything from month_sin onwards,
-    except the target columns  
+    - Features to train the model can be selected with feature_columns
     
 
     """
@@ -405,6 +403,49 @@ def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'p
     keep = (~(table.holdout & (table.split != "test"))) & table[targets].notna().any(axis = 1)
     
     return table[keep].reset_index(drop = True)
+
+
+
+
+
+def feature_columns(table, weather = 'past'):
+    """
+    For a table given by build_feature_table, returns the list of features that will be 
+    used to train the model
+
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        table returned by build_feature_table
+    weather : {'past', 'perfect'}
+
+    Returns
+    -------
+    list[str]
+        names of the columns that are used as features, in the order they appear in the table
+
+    Notes
+    -----
+    - KEY_COLUMNS are not features, as they would let the model memorise location or date
+    - {var}_lead{h} variables are only features when weather == "perfect", to simulate the upper bound
+      of what a seasonal forecast would provide
+    - y_h* columns are never features, as they are the targets
+    - weight is not a feature, since it only represents how many pixels each sampled pixel accounts for
+
+    """
+
+    if weather not in ['past', 'perfect']:
+        raise ValueError(f"weather must be 'past' or 'perfect', got {weather}")
+
+    not_kept = KEY_COLUMNS.copy()
+    not_kept.extend([col for col in table.columns if col.startswith("y_h")])
+    if weather != "perfect":
+        not_kept.extend([col for col in table.columns if "_lead" in col])
+
+    features = [col for col in table.columns if col not in not_kept]
+
+    return features
 
 
 

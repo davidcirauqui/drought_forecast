@@ -1,12 +1,14 @@
 import pandas as pd
 import xarray as xr
 import numpy as np
-from src.dataset import make_samples, SPLITS, split_of_year, land_mask, holdout_mask
-from src.dataset import normalisation_stats, sample_pixels
-from src.dataset import build_feature_table, DYNAMIC_VARS, STATIC_VARS, LEAD_VARS
 import itertools
 import pytest
 import json
+
+from src.dataset import make_samples, SPLITS, split_of_year, land_mask, holdout_mask
+from src.dataset import normalisation_stats, sample_pixels
+from src.dataset import build_feature_table, DYNAMIC_VARS, STATIC_VARS, LEAD_VARS
+from src.dataset import KEY_COLUMNS, feature_columns
 
 
 TIMES = pd.date_range("2017-04", "2025-12", freq = "MS")
@@ -423,6 +425,36 @@ def test_build_feature_table_rejects_unknown_weather():
     ds = make_toy_table_cube()
     with pytest.raises(ValueError):
         build_feature_table(ds, make_samples(ds.time.values), pd.DataFrame(), weather = "future")
+
+
+
+def test_feature_columns_excludes_key_columns():
+    _, table = build_toy_table(weather = 'perfect')
+    for weather in ['past', 'perfect']:
+        features = feature_columns(table, weather = weather)
+        leaked = set(KEY_COLUMNS) & set(features)
+        assert leaked == set(), f"key columns used as features: {leaked}"
+
+def test_feature_columns_excludes_columns_starting_with_y_h():
+    _, table = build_toy_table(weather = 'perfect')
+    for weather in ['past', 'perfect']:
+        features = feature_columns(table, weather = weather) 
+        assert all(not c.startswith("y_h") for c in features), f"columns starting with y_h found with weather = {weather}" 
+
+def test_feature_columns_excludes_lead_columns_when_weather_is_past():
+    _, table = build_toy_table(weather = 'perfect')
+    features = feature_columns(table, weather = 'past') 
+    assert not any("_lead" in c for c in features), "lead columns found with weather = 'past'"
+
+
+def test_feature_columns_perfect_list_equals_past_list_plus_leads():
+    _, table = build_toy_table(weather = 'perfect')
+    features_past = feature_columns(table, weather = 'past')
+    features_perfect = feature_columns(table, weather = 'perfect')
+    expected = {f"{v}_lead{h}" for v in LEAD_VARS for h in range(1, H + 1)}   # 4 × 3 = 12
+    difference = set(features_perfect) - set(features_past)
+    assert difference == expected, f"difference between perfect and past features should be {expected}, but is {difference}"
+    assert set(features_past) <= set(features_perfect)
 
 
 
