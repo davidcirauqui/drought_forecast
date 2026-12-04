@@ -8,7 +8,9 @@ import json
 from src.dataset import make_samples, SPLITS, split_of_year, land_mask, holdout_mask
 from src.dataset import normalisation_stats, sample_pixels
 from src.dataset import build_feature_table, DYNAMIC_VARS, STATIC_VARS, LEAD_VARS
-from src.dataset import KEY_COLUMNS, feature_columns
+from src.dataset import KEY_COLUMNS, feature_columns, _as_lc_categorical
+from src.features import WORLDCOVER_CLASSES
+from src.dataset import load_feature_table
 
 
 TIMES = pd.date_range("2017-04", "2025-12", freq = "MS")
@@ -427,6 +429,19 @@ def test_build_feature_table_rejects_unknown_weather():
         build_feature_table(ds, make_samples(ds.time.values), pd.DataFrame(), weather = "future")
 
 
+def test_build_feature_table_lc_class_is_categorical():
+    _, table = build_toy_table()
+    assert isinstance(table.lc_class.dtype, pd.CategoricalDtype)
+    # every WorldCover class is a category, even those absent from the table
+    assert list(table.lc_class.cat.categories) == sorted(WORLDCOVER_CLASSES)
+    # values survive the conversion (the toy cube is all cropland)
+    assert (table.lc_class == 40).all()
+
+
+
+
+
+
 
 def test_feature_columns_excludes_key_columns():
     _, table = build_toy_table(weather = 'perfect')
@@ -458,3 +473,35 @@ def test_feature_columns_perfect_list_equals_past_list_plus_leads():
 
 
 
+
+
+
+def test_load_feature_table_restores_categorical(tmp_path):
+    _, table = build_toy_table()
+    path = tmp_path / "table.parquet"
+    table.to_parquet(path)
+
+    loaded = load_feature_table(path)
+
+    assert isinstance(loaded.lc_class.dtype, pd.CategoricalDtype)
+    assert list(loaded.lc_class.cat.categories) == sorted(WORLDCOVER_CLASSES)
+    pd.testing.assert_series_equal(loaded.lc_class, table.lc_class)
+
+
+
+
+
+
+def test_as_lc_categorical_rejects_unknown_codes():
+    with pytest.raises(ValueError, match = r"\[0, 7\]"):
+        _as_lc_categorical(pd.Series([10, 0, 40, 7]))
+
+
+def test_as_lc_categorical_keeps_missing_values():
+    result = _as_lc_categorical(pd.Series([10, None, 40]))
+    assert result.isna().tolist() == [False, True, False]
+
+
+def test_as_lc_categorical_rejects_unknown_codes():
+    with pytest.raises(ValueError, match = "7"):
+        _as_lc_categorical(pd.Series([10, 20, 7, 40]))

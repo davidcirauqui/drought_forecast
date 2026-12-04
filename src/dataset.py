@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 import xarray as xr
 
+from src.features import WORLDCOVER_CLASSES
+
 
 SPLITS = {"train": (2017, 2021),
           "val"  : (2022, 2022),
@@ -301,6 +303,27 @@ def _at_pixels(da, pixels):
 
 
 
+def _as_lc_categorical(lc):
+
+    """
+    Converts lc_class to a categorical variable
+
+    Raises
+    ------
+    ValueError
+        If `lc` contains a code that is not a WorldCover class. pandas would
+        otherwise turn it into NaN without an error
+    """
+
+    codes = sorted(WORLDCOVER_CLASSES)
+
+    unknown = set(pd.unique(lc.dropna())) - set(codes)
+    if unknown:
+        raise ValueError(f"lc_class has codes that are not WorldCover classes: {sorted(unknown)}")
+
+    return pd.Categorical(lc, categories = codes)
+
+
 def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'past'):
     """Combines a cube and the two sample lists returned by make_samples and sample_pixels
     into a flat table that can be fed to LightGBM, with one row of data per (t0, pixel) combination
@@ -337,6 +360,7 @@ def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'p
     Notes
     -----
     - Features to train the model can be selected with feature_columns
+    - lc_class is converted to a categorical variable, with categories sorted by WorldCover code
     
 
     """
@@ -401,8 +425,34 @@ def build_feature_table(cube, samples, pixels, T = 12, horizon = 3, weather = 'p
 
     # mask: keep the held out pixels only for test, and ensure at least one valid target
     keep = (~(table.holdout & (table.split != "test"))) & table[targets].notna().any(axis = 1)
+
+
+    # convert lc_class to categorical
+    table["lc_class"] = _as_lc_categorical(table.lc_class)
+    
     
     return table[keep].reset_index(drop = True)
+
+
+def load_feature_table(path):
+    """
+    Loads a feature table from parquet and converts lc_class to a categorical variable. This is needed
+    because parquet does not preserve categorical types.
+
+    Parameters
+    ----------
+    path : str or Path
+        path to the parquet file
+
+    Returns
+    -------
+    pd.DataFrame
+        table with lc_class as a categorical variable
+    """
+
+    table = pd.read_parquet(path)
+    table["lc_class"] = _as_lc_categorical(table.lc_class)
+    return table
 
 
 
