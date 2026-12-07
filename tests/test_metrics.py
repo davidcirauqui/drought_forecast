@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.metrics import compute_metrics
+from src.metrics import compute_metrics, fit_damping
 
 
 def test_scores_nan_targets_are_dropped():
@@ -30,5 +30,12 @@ def test_scores_weights_are_used():
             assert metrics_weighted[key] == pytest.approx(metrics_unweighted[key]), f"Weights are not propperly applied for {key} metric"
 
 
+
+
+
+
+def test_fit_damping_raises_when_slope_undefined():
+    with pytest.raises(ValueError):
+        fit_damping(np.zeros(5), np.ones(5))
 
 

@@ -27,9 +27,6 @@ def compute_metrics(y_true, y_pred, weight = None):
     - rows with NaN values in y_true are dropped
     """
 
-
-    
-
     y_true = np.asarray(y_true, dtype = float)
     y_pred = np.asarray(y_pred, dtype = float)
     valid  = ~np.isnan(y_true)
@@ -72,3 +69,63 @@ def skill(score, reference):
     """
 
     return 1 - np.asarray(score) / np.asarray(reference)
+
+
+def fit_damping(ndmi_lag0, y_h, weight = None):
+
+    """
+    Fit the parameters for the damped persistance baseline
+
+    Parameters
+    ----------
+    ndmi_lag0: array
+        independent variable x. Filled ndmi anomaly at lag0 
+    y_h: array
+        dependent variable y. Unfilled ndmi anomaly at lead h
+    weight : array or None
+        Number of real pixels each sample accounts for. None means unweighted
+
+    Returns
+    -------
+    a_h: float
+        slope minimising sum w(y - a_h x)^2
+
+    Raises
+    ------
+    ValueError
+        if there are no rows with both finite x and y
+    ValueError
+        if all rows have either x=0 or w=0 such that slope is undefined, to avoid division by 0
+
+    Notes
+    -----
+    - only pixels with valid data are taken into account. Setting them to zero instead 
+      would bias the fitting towards the climatology baseline
+    - if no weight is provided, all pixels count as 1
+    
+    """
+
+    x = np.asarray(ndmi_lag0, dtype = float)
+    y = np.asarray(y_h, dtype = float)
+    if weight is None:
+        w = np.ones_like(x)
+    else: 
+        w = weight
+
+    valid = np.isfinite(x) & np.isfinite(y)
+    if not valid.any():
+        raise ValueError("fit_damping: there are no rows with both finite x and y")
+
+    # mask the valid values
+    x = x[valid]
+    y = y[valid]
+    w = w[valid]
+
+    # compute a
+    denom = np.sum(w * x * x)
+    if denom == 0:
+        raise ValueError("fit_damping: slope is undefined, dividing by 0")
+
+    a = np.sum(w * x * y) / denom
+
+    return a
