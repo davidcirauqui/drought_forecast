@@ -52,14 +52,14 @@ def skill(score, reference):
 
     Parameters
     ----------
-    score : float
+    score : float, or array of floats
         Error metric of the forecast being evaluated
     reference : float
         Same error metric for the reference (climatology or persistance) forecast
 
     Returns
     -------
-    skill : float
+    skill : float, or array of floats
         1 = perfect forecast, 0 = as good as the reference, < 0 = worse than the reference
 
     Notes
@@ -68,7 +68,13 @@ def skill(score, reference):
 
     """
 
-    return 1 - np.asarray(score) / np.asarray(reference)
+    s = np.asarray(score)
+    r = np.asarray(reference)
+
+    if len(s) != len(r):
+        raise ValueError("score and reference must be of the same length")
+
+    return 1 - np.asarray(s) / np.asarray(r)
 
 
 def fit_damping(ndmi_lag0, y_h, weight = None):
@@ -110,9 +116,9 @@ def fit_damping(ndmi_lag0, y_h, weight = None):
     if weight is None:
         w = np.ones_like(x)
     else: 
-        w = weight
+        w = np.asarray(weight, dtype = float)
 
-    valid = np.isfinite(x) & np.isfinite(y)
+    valid = np.isfinite(x) & np.isfinite(y) & np.isfinite(w)
     if not valid.any():
         raise ValueError("fit_damping: there are no rows with both finite x and y")
 
