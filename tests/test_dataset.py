@@ -472,7 +472,20 @@ def test_feature_columns_perfect_list_equals_past_list_plus_leads():
     assert set(features_past) <= set(features_perfect)
 
 
+@pytest.mark.parametrize("lead", range(1, H + 1))
+def test_feature_columns_perfect_keeps_only_leads_up_to_target(lead):
+    _, table = build_toy_table(weather = 'perfect')
+    features_past = feature_columns(table, weather = 'past')
+    features_perfect = feature_columns(table, weather = 'perfect', lead = lead)
 
+    expected = {f"{v}_lead{k}" for v in LEAD_VARS for k in range(1, lead + 1)}
+    difference = set(features_perfect) - set(features_past)
+    assert difference == expected, f"lead = {lead}: expected {expected}, got {difference}"
+
+
+def test_feature_columns_lead_ignored_when_weather_is_past():
+    _, table = build_toy_table(weather = 'perfect')
+    assert feature_columns(table, weather = 'past', lead = 1) == feature_columns(table, weather = 'past')
 
 
 

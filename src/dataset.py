@@ -458,7 +458,7 @@ def load_feature_table(path):
 
 
 
-def feature_columns(table, weather = 'past'):
+def feature_columns(table, weather = 'past', lead = None):
     """
     For a table given by build_feature_table, returns the list of features that will be 
     used to train the model
@@ -469,6 +469,9 @@ def feature_columns(table, weather = 'past'):
     table : pd.DataFrame
         table returned by build_feature_table
     weather : {'past', 'perfect'}
+    lead : int or None
+        max lead to include as a feature when weather is perfect. It is ignored
+        if weather is past. None keeps all leads
 
     Returns
     -------
@@ -482,7 +485,6 @@ def feature_columns(table, weather = 'past'):
       of what a seasonal forecast would provide
     - y_h* columns are never features, as they are the targets
     - weight is not a feature, since it only represents how many pixels each sampled pixel accounts for
-
     """
 
     if weather not in ['past', 'perfect']:
@@ -492,6 +494,11 @@ def feature_columns(table, weather = 'past'):
     not_kept.extend([col for col in table.columns if col.startswith("y_h")])
     if weather != "perfect":
         not_kept.extend([col for col in table.columns if "_lead" in col])
+    else:
+        if lead != None:
+            horizon = max(int(col.removeprefix("y_h")) for col in table.columns if col.startswith("y_h"))
+            for drop_lead in [f"_lead{h}" for h in range(lead + 1, horizon + 1)]:
+                not_kept.extend([col for col in table.columns if drop_lead in col])
 
     features = [col for col in table.columns if col not in not_kept]
 
