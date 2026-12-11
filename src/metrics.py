@@ -52,29 +52,25 @@ def skill(score, reference):
 
     Parameters
     ----------
-    score : float, or array of floats
+    score : float, array of floats, or series
         Error metric of the forecast being evaluated
-    reference : float
+    reference : float, array of floats, or series
         Same error metric for the reference (climatology or persistance) forecast
 
     Returns
     -------
-    skill : float, or array of floats
+    skill : float, array of floats, or series
         1 = perfect forecast, 0 = as good as the reference, < 0 = worse than the reference
 
     Notes
     -----
     - Only valid for errors where lower means better (R2 is thus excluded)
+    - if inputs are series, they must have aligned indexes
 
     """
 
-    s = np.asarray(score)
-    r = np.asarray(reference)
 
-    if len(s) != len(r):
-        raise ValueError("score and reference must be of the same length")
-
-    return 1 - np.asarray(s) / np.asarray(r)
+    return 1 - score / reference
 
 
 def fit_damping(ndmi_lag0, y_h, weight = None):
