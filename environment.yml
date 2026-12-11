@@ -20,8 +20,8 @@ dependencies:
   - cdsapi
   - pyarrow               # Parquet tables in A1
   - scikit-learn  
-  - lightgbm
-  - shap        
+  - lightgbm=4.7.0
+  - shap=0.54.1        
   - pytest
   - ipykernel             # lets VS Code use this env as a notebook kernel
   - pip
