@@ -319,7 +319,7 @@ def _as_lc_categorical(lc):
 
     unknown = set(pd.unique(lc.dropna())) - set(codes)
     if unknown:
-        raise ValueError(f"lc_class has codes that are not WorldCover classes: {sorted(unknown)}")
+        raise ValueError(f"lc_class has codes that are not WorldCover classes: {sorted(int(c) for c in unknown)}")
 
     return pd.Categorical(lc, categories = codes)
 
@@ -503,6 +503,71 @@ def feature_columns(table, weather = 'past', lead = None):
     features = [col for col in table.columns if col not in not_kept]
 
     return features
+
+
+
+
+
+
+
+
+def year_folds(table, lead, years = None):
+    """
+    For a given lead, computes the folds used in the cross-validation. From the initial 
+    training split (2018, 2019, 2020, 2021), each fold keeps one of the years for validation
+    and the other ones for training:
+    fold 1: train on 2019-2020-2021, validate on 2018
+    fold 2: train on 2018-2020-2021, validate on 2019
+    fold 3: train on 2018-2019-2021, validate on 2020
+    fold 4: train on 2018-2019-2020, validate on 2021
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        feature table from the training split, with a t0 column
+    lead : int
+        lead months of the target y_h{lead}
+    years : list[int] or None
+        years to hold out. If None, a fold for each of the years in the table is returned
+
+    Returns
+    -------
+    year : int
+        year held out for validation
+    train_idx : pd.Index
+        index labels of the training rows of the fold
+    heldout_idx : pd.Index
+        index labels of the validation rows of the fold
+
+
+    Notes
+    -----
+    - Some lagged inputs to the training rows can reach the held-out year (for example, a row
+      with t0 in january of year Y has lag1 in december of year Y-1). These are inputs, not targets
+    """
+
+    start_year = table.t0.dt.year
+    target_year = (table.t0 + pd.DateOffset(months = lead)).dt.year
+
+    if years is None:
+        years = sorted(target_year.unique())
+
+    folds = []
+    for year in years:
+        touch = (start_year <= year) & (target_year >= year)
+        heldout = (target_year == year)
+
+        train_idx = table.index[~touch]
+        heldout_idx = table.index[heldout]
+
+        folds.append((year, train_idx, heldout_idx))
+
+    return folds
+
+
+
+
+
 
 
 
