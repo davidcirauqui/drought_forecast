@@ -10,7 +10,7 @@ from src.dataset import normalisation_stats, sample_pixels
 from src.dataset import build_feature_table, DYNAMIC_VARS, STATIC_VARS, LEAD_VARS
 from src.dataset import KEY_COLUMNS, feature_columns, _as_lc_categorical
 from src.features import WORLDCOVER_CLASSES
-from src.dataset import load_feature_table
+from src.dataset import load_feature_table, year_folds
 
 
 TIMES = pd.date_range("2017-04", "2025-12", freq = "MS")
@@ -515,6 +515,44 @@ def test_as_lc_categorical_keeps_missing_values():
     assert result.isna().tolist() == [False, True, False]
 
 
-def test_as_lc_categorical_rejects_unknown_codes():
+def test_as_lc_categorical_rejects_single_unknown_code():
     with pytest.raises(ValueError, match = "7"):
         _as_lc_categorical(pd.Series([10, 20, 7, 40]))
+
+
+# ---------- year_folds ----------
+
+def _fold_table(n_pixels = 2):
+    # t0 as in the training split: 2018-03 ... 2021-09
+    t0 = pd.date_range("2018-03", "2021-09", freq = "MS")
+    return pd.DataFrame({"t0": t0.repeat(n_pixels)})
+
+
+@pytest.mark.parametrize("lead", [1, 2, 3])
+def test_year_folds_train_windows_do_not_touch_held_out_year(lead):
+    table = _fold_table()
+    for year, train_idx, _ in year_folds(table, lead):
+        t0 = table.loc[train_idx, "t0"]
+        target = t0 + pd.DateOffset(months = lead)
+        # a window of <= 3 months can only touch the year at one of its ends
+        assert (t0.dt.year != year).all(), f"lead {lead}, year {year}: training t0 in held-out year"
+        assert (target.dt.year != year).all(), f"lead {lead}, year {year}: training target in held-out year"
+
+
+@pytest.mark.parametrize("lead", [1, 2, 3])
+def test_year_folds_heldout_rows_are_exactly_the_target_year(lead):
+    table = _fold_table()
+    target_year = (table.t0 + pd.DateOffset(months = lead)).dt.year
+    for year, _, heldout_idx in year_folds(table, lead):
+        assert heldout_idx.equals(table.index[target_year == year])
+
+
+@pytest.mark.parametrize("lead", [1, 2, 3])
+def test_year_folds_are_disjoint_and_drop_only_boundary_rows(lead):
+    n_pixels = 2
+    table = _fold_table(n_pixels)
+    for year, train_idx, heldout_idx in year_folds(table, lead, years = [2019]):
+        assert train_idx.intersection(heldout_idx).empty
+        # dropped from both: t0 in the last `lead` months of 2019, target in 2020
+        dropped = len(table) - len(train_idx) - len(heldout_idx)
+        assert dropped == lead * n_pixels
